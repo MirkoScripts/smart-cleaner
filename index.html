@@ -49,6 +49,12 @@
             border-radius: 4px;
             font-size: 0.9em;
         }
+        .download-link {
+            color: #2563eb;
+            text-decoration: underline;
+            cursor: pointer;
+            font-weight: bold;
+        }
         pre {
             background-color: #1e293b;
             color: #f8fafc;
@@ -56,6 +62,29 @@
             border-radius: 8px;
             overflow-x: auto;
             margin: 20px 0;
+            position: relative;
+            cursor: pointer;
+            transition: background-color 0.2s;
+        }
+        pre:hover {
+            background-color: #0f172a;
+        }
+        pre::after {
+            content: "Click to copy";
+            position: absolute;
+            top: 8px;
+            right: 8px;
+            background-color: #334155;
+            color: #cbd5e1;
+            font-size: 0.75rem;
+            padding: 2px 6px;
+            border-radius: 4px;
+            font-family: sans-serif;
+        }
+        pre.copied::after {
+            content: "Copied!";
+            background-color: #16a34a;
+            color: #ffffff;
         }
         pre code {
             background-color: transparent;
@@ -102,13 +131,13 @@
 
         <h2>Execution & Maintenance Steps</h2>
         <ol>
-            <li>Save your functional code locally into a script file named <code>smart_cleaner.py</code>.</li>
+            <li>Save your functional code locally into a script file named <a href="https://github.com" class="download-link" download>smart_cleaner.py</a>.</li>
             <li>Launch the standard Windows <strong>Command Prompt (CMD)</strong> with administrative access level.</li>
-            <li>Use the terminal directory tool to point to your saving location:
-                <pre><code>cd C:\Users\name\Downloads</code></pre>
+            <li>Use the terminal directory tool to point to your saving location (Click code block to copy):
+                <pre onclick="copyToClipboard(this)"><code>cd C:\Users\name\Downloads</code></pre>
             </li>
-            <li>Execute the clean-up utility using the local environment installation:
-                <pre><code>python smart_cleaner.py</code></pre>
+            <li>Execute the clean-up utility using the local environment installation (Click code block to copy):
+                <pre onclick="copyToClipboard(this)"><code>python smart_cleaner.py</code></pre>
             </li>
             <li>Control the active terminal window using the designated keys:
                 <ul>
@@ -121,6 +150,20 @@
         </ol>
     </main>
 </div>
+
+<script>
+function copyToClipboard(element) {
+    const codeText = element.querySelector('code').innerText;
+    navigator.clipboard.writeText(codeText).then(() => {
+        element.classList.add('copied');
+        setTimeout(() => {
+            element.classList.remove('copied');
+        }, 2000);
+    }).catch(err => {
+        console.error('Failed to copy text: ', err);
+    });
+}
+</script>
 
 </body>
 </html>
