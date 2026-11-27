@@ -1,0 +1,1318 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Smart Cleaner — Turbo Disk Analyzer & Cleaner</title>
+<meta name="description" content="A fast, local disk analysis and storage management utility for Windows. Scan, measure, and reclaim space without touching your apps." />
+
+<link rel="icon" type="image/svg+xml" href="favicon.svg">
+<link rel="apple-touch-icon" href="logo.svg">
+
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+
+<style>
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+:root {
+  --bg:          #05060a;
+  --bg-soft:     #0a0c14;
+  --surface:     rgba(255, 255, 255, 0.035);
+  --surface-2:   rgba(255, 255, 255, 0.06);
+  --border:      rgba(255, 255, 255, 0.08);
+  --border-hi:   rgba(0, 229, 255, 0.35);
+  --text:        #e8ecf4;
+  --text-dim:    #8b93a7;
+  --text-faint:  #5a6275;
+  --cyan:        #00e5ff;
+  --purple:      #a855f7;
+  --green:       #22c55e;
+  --pink:        #f472b6;
+  --radius:      16px;
+  --radius-sm:   10px;
+  --ease:        cubic-bezier(0.22, 1, 0.36, 1);
+  --font:        'Inter', system-ui, -apple-system, sans-serif;
+  --mono:        'JetBrains Mono', 'Cascadia Code', monospace;
+}
+
+html { scroll-behavior: smooth; }
+
+body {
+  font-family: var(--font);
+  background: var(--bg);
+  color: var(--text);
+  line-height: 1.6;
+  overflow-x: hidden;
+  -webkit-font-smoothing: antialiased;
+}
+
+::selection { background: rgba(0, 229, 255, 0.25); color: #fff; }
+
+::-webkit-scrollbar { width: 10px; }
+::-webkit-scrollbar-track { background: var(--bg); }
+::-webkit-scrollbar-thumb {
+  background: linear-gradient(var(--cyan), var(--purple));
+  border-radius: 10px;
+  border: 2px solid var(--bg);
+}
+
+#particle-canvas {
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  opacity: 0.55;
+}
+
+.bg-mesh {
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  overflow: hidden;
+  pointer-events: none;
+  background: var(--bg);
+}
+.bg-mesh .orb {
+  position: absolute;
+  border-radius: 50%;
+  filter: blur(110px);
+  opacity: 0.35;
+  will-change: transform;
+}
+.orb-1 {
+  width: 55vmax; height: 55vmax;
+  top: -20vmax; left: -15vmax;
+  background: radial-gradient(circle, #4c1d95, transparent 65%);
+  animation: floatA 26s ease-in-out infinite alternate;
+}
+.orb-2 {
+  width: 48vmax; height: 48vmax;
+  bottom: -18vmax; right: -12vmax;
+  background: radial-gradient(circle, #0e7490, transparent 65%);
+  animation: floatB 32s ease-in-out infinite alternate;
+}
+.orb-3 {
+  width: 36vmax; height: 36vmax;
+  top: 40%; left: 45%;
+  background: radial-gradient(circle, #86198f, transparent 70%);
+  opacity: 0.22;
+  animation: floatC 38s ease-in-out infinite alternate;
+}
+@keyframes floatA { to { transform: translate(12vmax, 8vmax) scale(1.15); } }
+@keyframes floatB { to { transform: translate(-10vmax, -10vmax) scale(1.1); } }
+@keyframes floatC { to { transform: translate(-8vmax, 10vmax) scale(0.9); } }
+
+.scroll-progress {
+  position: fixed;
+  top: 0; left: 0;
+  height: 3px;
+  width: 0%;
+  z-index: 1000;
+  background: linear-gradient(90deg, var(--cyan), var(--purple), var(--pink));
+  box-shadow: 0 0 12px rgba(0, 229, 255, 0.6);
+  transition: width 0.1s linear;
+}
+
+nav {
+  position: fixed;
+  top: 0; left: 0; right: 0;
+  z-index: 900;
+  padding: 18px clamp(20px, 5vw, 60px);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  transition: background 0.4s var(--ease), padding 0.4s var(--ease), border-color 0.4s;
+  border-bottom: 1px solid transparent;
+}
+nav.scrolled {
+  background: rgba(5, 6, 10, 0.75);
+  backdrop-filter: blur(18px) saturate(140%);
+  -webkit-backdrop-filter: blur(18px) saturate(140%);
+  border-bottom-color: var(--border);
+  padding-top: 12px;
+  padding-bottom: 12px;
+}
+
+.logo {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-weight: 800;
+  font-size: 1.05rem;
+  letter-spacing: -0.02em;
+  text-decoration: none;
+  color: var(--text);
+}
+.logo-mark {
+  width: 34px;
+  height: 34px;
+  border-radius: 9px;
+  flex-shrink: 0;
+  transition: transform 0.3s var(--ease);
+}
+.logo:hover .logo-mark { transform: rotate(-8deg); }
+
+.nav-links {
+  display: flex;
+  align-items: center;
+  gap: clamp(18px, 2.5vw, 36px);
+  list-style: none;
+}
+.nav-links a {
+  text-decoration: none;
+  color: var(--text-dim);
+  font-size: 0.9rem;
+  font-weight: 500;
+  transition: color 0.25s;
+  position: relative;
+}
+.nav-links a::after {
+  content: '';
+  position: absolute;
+  left: 0; bottom: -6px;
+  width: 0; height: 2px;
+  border-radius: 2px;
+  background: linear-gradient(90deg, var(--cyan), var(--purple));
+  transition: width 0.3s var(--ease);
+}
+.nav-links a:hover { color: var(--text); }
+.nav-links a:hover::after { width: 100%; }
+
+.nav-cta {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 9px 18px;
+  border-radius: 999px;
+  font-size: 0.85rem;
+  font-weight: 600;
+  text-decoration: none;
+  color: var(--text);
+  border: 1px solid var(--border);
+  background: var(--surface);
+  transition: border-color 0.3s, background 0.3s, transform 0.3s var(--ease);
+}
+.nav-cta:hover {
+  border-color: var(--border-hi);
+  background: var(--surface-2);
+  transform: translateY(-2px);
+}
+
+.nav-toggle {
+  display: none;
+  background: none;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 8px 10px;
+  color: var(--text);
+  cursor: pointer;
+  font-size: 1.1rem;
+}
+
+.hero {
+  position: relative;
+  z-index: 1;
+  min-height: 100svh;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  padding: 120px clamp(20px, 5vw, 60px) 80px;
+}
+
+.hero-logo {
+  width: 88px;
+  height: 88px;
+  margin-bottom: 24px;
+  opacity: 0;
+  animation: fadeUp 0.9s var(--ease) 0.05s forwards;
+  animation-fill-mode: forwards, none;
+}
+
+.hero-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  padding: 7px 16px 7px 8px;
+  border-radius: 999px;
+  font-size: 0.78rem;
+  font-weight: 500;
+  color: var(--text-dim);
+  background: var(--surface);
+  border: 1px solid var(--border);
+  margin-bottom: 28px;
+  opacity: 0;
+  animation: fadeUp 0.8s var(--ease) 0.1s forwards;
+  backdrop-filter: blur(10px);
+}
+.hero-badge .dot {
+  width: 7px; height: 7px;
+  border-radius: 50%;
+  background: var(--green);
+  box-shadow: 0 0 10px var(--green);
+  animation: pulseDot 2s ease-in-out infinite;
+}
+.hero-badge strong { color: var(--text); font-weight: 600; }
+
+@keyframes pulseDot {
+  0%, 100% { opacity: 1; transform: scale(1); }
+  50%      { opacity: 0.5; transform: scale(0.8); }
+}
+
+.hero h1 {
+  font-size: clamp(2.8rem, 8vw, 5.8rem);
+  font-weight: 800;
+  letter-spacing: -0.04em;
+  line-height: 1.02;
+  max-width: 14ch;
+  background: linear-gradient(135deg, #ffffff 20%, #c4b5fd 55%, var(--cyan) 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  opacity: 0;
+  animation: fadeUp 0.9s var(--ease) 0.2s forwards;
+  text-wrap: balance;
+}
+
+.hero-sub {
+  font-family: var(--mono);
+  font-size: clamp(0.9rem, 2vw, 1.05rem);
+  color: var(--cyan);
+  margin-top: 22px;
+  min-height: 1.6em;
+  opacity: 0;
+  animation: fadeUp 0.9s var(--ease) 0.35s forwards;
+}
+.hero-sub .cursor {
+  display: inline-block;
+  width: 9px;
+  height: 1.15em;
+  margin-left: 3px;
+  vertical-align: text-bottom;
+  background: var(--cyan);
+  animation: blink 1s step-end infinite;
+}
+@keyframes blink { 50% { opacity: 0; } }
+
+.hero-desc {
+  max-width: 620px;
+  margin-top: 24px;
+  font-size: clamp(1rem, 2vw, 1.15rem);
+  color: var(--text-dim);
+  opacity: 0;
+  animation: fadeUp 0.9s var(--ease) 0.5s forwards;
+  text-wrap: balance;
+}
+
+.hero-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 14px;
+  justify-content: center;
+  margin-top: 40px;
+  opacity: 0;
+  animation: fadeUp 0.9s var(--ease) 0.65s forwards;
+}
+
+.btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  padding: 14px 28px;
+  border-radius: 999px;
+  font-size: 0.95rem;
+  font-weight: 600;
+  text-decoration: none;
+  cursor: pointer;
+  border: 1px solid transparent;
+  transition: transform 0.3s var(--ease), box-shadow 0.3s, background 0.3s, border-color 0.3s;
+  font-family: var(--font);
+}
+.btn-primary {
+  color: #05060a;
+  background: linear-gradient(135deg, var(--cyan), #7dd3fc 45%, var(--purple));
+  background-size: 200% 200%;
+  animation: gradientShift 6s ease infinite;
+  box-shadow: 0 8px 32px -8px rgba(0, 229, 255, 0.55);
+}
+.btn-primary:hover {
+  transform: translateY(-3px) scale(1.02);
+  box-shadow: 0 16px 44px -10px rgba(0, 229, 255, 0.7);
+}
+.btn-ghost {
+  color: var(--text);
+  background: var(--surface);
+  border-color: var(--border);
+  backdrop-filter: blur(10px);
+}
+.btn-ghost:hover {
+  border-color: var(--border-hi);
+  background: var(--surface-2);
+  transform: translateY(-3px);
+}
+
+@keyframes gradientShift {
+  0%, 100% { background-position: 0% 50%; }
+  50%      { background-position: 100% 50%; }
+}
+
+.hero-stats {
+  display: flex;
+  flex-wrap: wrap;
+  gap: clamp(24px, 6vw, 72px);
+  justify-content: center;
+  margin-top: 72px;
+  opacity: 0;
+  animation: fadeUp 1s var(--ease) 0.85s forwards;
+}
+.hero-stat { text-align: center; }
+.hero-stat .num {
+  font-size: clamp(1.6rem, 3.5vw, 2.2rem);
+  font-weight: 800;
+  letter-spacing: -0.03em;
+  background: linear-gradient(135deg, var(--cyan), var(--purple));
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+.hero-stat .lbl {
+  font-size: 0.75rem;
+  text-transform: uppercase;
+  letter-spacing: 0.14em;
+  color: var(--text-faint);
+  margin-top: 4px;
+}
+
+.scroll-hint {
+  position: absolute;
+  bottom: 28px;
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  color: var(--text-faint);
+  font-size: 0.7rem;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  opacity: 0;
+  animation: fadeUp 1s var(--ease) 1.1s forwards;
+}
+.scroll-hint .mouse {
+  width: 22px; height: 34px;
+  border: 2px solid var(--text-faint);
+  border-radius: 12px;
+  position: relative;
+}
+.scroll-hint .mouse::before {
+  content: '';
+  position: absolute;
+  top: 6px; left: 50%;
+  width: 3px; height: 7px;
+  margin-left: -1.5px;
+  border-radius: 2px;
+  background: var(--cyan);
+  animation: scrollWheel 1.8s ease-in-out infinite;
+}
+@keyframes scrollWheel {
+  0%   { opacity: 1; transform: translateY(0); }
+  100% { opacity: 0; transform: translateY(10px); }
+}
+
+@keyframes fadeUp {
+  from { opacity: 0; transform: translateY(26px); }
+  to   { opacity: 1; transform: translateY(0); }
+}
+
+section {
+  position: relative;
+  z-index: 1;
+  padding: clamp(80px, 12vw, 140px) clamp(20px, 5vw, 60px);
+  max-width: 1200px;
+  margin: 0 auto;
+}
+
+.section-head {
+  text-align: center;
+  margin-bottom: clamp(48px, 8vw, 80px);
+}
+.section-eyebrow {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-family: var(--mono);
+  font-size: 0.72rem;
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+  color: var(--cyan);
+  margin-bottom: 16px;
+}
+.section-eyebrow::before {
+  content: '';
+  width: 24px; height: 1px;
+  background: linear-gradient(90deg, transparent, var(--cyan));
+}
+.section-eyebrow::after {
+  content: '';
+  width: 24px; height: 1px;
+  background: linear-gradient(90deg, var(--cyan), transparent);
+}
+
+.section-head h2 {
+  font-size: clamp(2rem, 4.5vw, 3rem);
+  font-weight: 800;
+  letter-spacing: -0.03em;
+  line-height: 1.1;
+  background: linear-gradient(135deg, #fff 30%, #a5b4fc 70%, var(--cyan));
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  text-wrap: balance;
+}
+.section-head p {
+  max-width: 600px;
+  margin: 18px auto 0;
+  color: var(--text-dim);
+  font-size: 1.02rem;
+}
+
+.features-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+  gap: 20px;
+}
+
+.feature-card {
+  position: relative;
+  padding: 30px 28px;
+  border-radius: var(--radius);
+  background: var(--surface);
+  border: 1px solid var(--border);
+  backdrop-filter: blur(14px) saturate(140%);
+  -webkit-backdrop-filter: blur(14px) saturate(140%);
+  overflow: hidden;
+  transition: transform 0.45s var(--ease), border-color 0.45s, box-shadow 0.45s, background 0.45s;
+}
+.feature-card::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  padding: 1px;
+  background: linear-gradient(135deg, rgba(0, 229, 255, 0.5), transparent 40%, transparent 60%, rgba(168, 85, 247, 0.5));
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask-composite: exclude;
+  opacity: 0;
+  transition: opacity 0.45s;
+  pointer-events: none;
+}
+.feature-card:hover {
+  transform: translateY(-6px);
+  border-color: transparent;
+  background: var(--surface-2);
+  box-shadow: 0 24px 60px -24px rgba(0, 229, 255, 0.25);
+}
+.feature-card:hover::before { opacity: 1; }
+
+.feature-icon {
+  width: 48px; height: 48px;
+  display: grid;
+  place-items: center;
+  border-radius: 12px;
+  background: linear-gradient(135deg, rgba(0, 229, 255, 0.12), rgba(168, 85, 247, 0.12));
+  border: 1px solid rgba(0, 229, 255, 0.18);
+  color: var(--cyan);
+  margin-bottom: 20px;
+  transition: transform 0.45s var(--ease), box-shadow 0.45s;
+}
+.feature-card:hover .feature-icon {
+  transform: scale(1.08) rotate(-4deg);
+  box-shadow: 0 0 24px rgba(0, 229, 255, 0.3);
+}
+.feature-icon svg { width: 22px; height: 22px; }
+
+.feature-card h3 {
+  font-size: 1.08rem;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  margin-bottom: 8px;
+  color: var(--text);
+}
+.feature-card p {
+  font-size: 0.92rem;
+  color: var(--text-dim);
+  line-height: 1.65;
+}
+.feature-card code {
+  font-family: var(--mono);
+  font-size: 0.85em;
+  background: rgba(0, 229, 255, 0.08);
+  color: var(--cyan);
+  padding: 1px 6px;
+  border-radius: 5px;
+}
+.feature-tag {
+  display: inline-block;
+  margin-top: 16px;
+  font-family: var(--mono);
+  font-size: 0.68rem;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--cyan);
+  background: rgba(0, 229, 255, 0.08);
+  border: 1px solid rgba(0, 229, 255, 0.18);
+  padding: 3px 9px;
+  border-radius: 999px;
+}
+
+.run-layout {
+  display: grid;
+  grid-template-columns: 1fr 1.25fr;
+  gap: clamp(32px, 5vw, 64px);
+  align-items: start;
+}
+.run-copy h3 {
+  font-size: clamp(1.4rem, 2.5vw, 1.8rem);
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  margin-bottom: 14px;
+}
+.run-copy p {
+  color: var(--text-dim);
+  font-size: 0.96rem;
+  margin-bottom: 18px;
+}
+
+.step-list {
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  margin-top: 26px;
+}
+.step {
+  display: flex;
+  gap: 16px;
+  align-items: flex-start;
+}
+.step-num {
+  flex-shrink: 0;
+  width: 28px; height: 28px;
+  display: grid;
+  place-items: center;
+  border-radius: 8px;
+  font-family: var(--mono);
+  font-size: 0.78rem;
+  font-weight: 600;
+  color: var(--cyan);
+  background: rgba(0, 229, 255, 0.08);
+  border: 1px solid rgba(0, 229, 255, 0.2);
+}
+.step-body strong {
+  display: block;
+  font-size: 0.92rem;
+  font-weight: 600;
+  margin-bottom: 2px;
+}
+.step-body span {
+  font-size: 0.85rem;
+  color: var(--text-dim);
+}
+.step-body code {
+  font-family: var(--mono);
+  font-size: 0.82em;
+  background: rgba(0, 229, 255, 0.08);
+  color: var(--cyan);
+  padding: 1px 6px;
+  border-radius: 5px;
+}
+
+.terminal {
+  border-radius: var(--radius);
+  background: #07080e;
+  border: 1px solid var(--border);
+  box-shadow: 0 40px 100px -40px rgba(0, 0, 0, 0.9), 0 0 0 1px rgba(255,255,255,0.03) inset;
+  overflow: hidden;
+  position: relative;
+}
+.terminal-bar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 14px 18px;
+  background: rgba(255, 255, 255, 0.03);
+  border-bottom: 1px solid var(--border);
+}
+.terminal-bar .lights { display: flex; gap: 7px; }
+.terminal-bar .lights span {
+  width: 11px; height: 11px;
+  border-radius: 50%;
+}
+.lights .r { background: #ff5f57; }
+.lights .y { background: #febc2e; }
+.lights .g { background: #28c840; }
+.terminal-title {
+  flex: 1;
+  text-align: center;
+  font-family: var(--mono);
+  font-size: 0.72rem;
+  color: var(--text-faint);
+}
+.terminal-body {
+  padding: 24px 22px;
+  font-family: var(--mono);
+  font-size: 0.82rem;
+  line-height: 1.9;
+  overflow-x: auto;
+}
+.terminal-body .line { white-space: pre; }
+.t-prompt { color: var(--green); }
+.t-path   { color: var(--cyan); }
+.t-cmd    { color: var(--text); }
+.t-dim    { color: var(--text-faint); }
+.t-ok     { color: var(--green); }
+.t-warn   { color: #fbbf24; }
+.t-key    { color: var(--purple); }
+
+.copy-btn {
+  position: absolute;
+  top: 10px;
+  right: 12px;
+  background: rgba(255,255,255,0.05);
+  border: 1px solid var(--border);
+  color: var(--text-dim);
+  border-radius: 7px;
+  padding: 5px 10px;
+  font-family: var(--mono);
+  font-size: 0.65rem;
+  cursor: pointer;
+  transition: all 0.25s;
+  opacity: 0;
+}
+.terminal:hover .copy-btn { opacity: 1; }
+.copy-btn:hover { color: var(--cyan); border-color: var(--border-hi); }
+
+.controls-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+  gap: 16px;
+}
+.key-card {
+  padding: 26px 20px;
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  border: 1px solid var(--border);
+  text-align: center;
+  transition: transform 0.35s var(--ease), border-color 0.35s, background 0.35s;
+}
+.key-card:hover {
+  transform: translateY(-4px);
+  border-color: var(--border-hi);
+  background: var(--surface-2);
+}
+.key-cap {
+  display: inline-grid;
+  place-items: center;
+  min-width: 52px;
+  height: 52px;
+  padding: 0 14px;
+  border-radius: 10px;
+  font-family: var(--mono);
+  font-size: 0.9rem;
+  font-weight: 600;
+  color: var(--text);
+  background: linear-gradient(180deg, rgba(255,255,255,0.09), rgba(255,255,255,0.03));
+  border: 1px solid rgba(255,255,255,0.14);
+  box-shadow: 0 4px 0 rgba(0,0,0,0.45), 0 0 0 1px rgba(255,255,255,0.03) inset;
+  margin-bottom: 14px;
+  transition: transform 0.15s, box-shadow 0.15s;
+}
+.key-card:hover .key-cap {
+  transform: translateY(2px);
+  box-shadow: 0 1px 0 rgba(0,0,0,0.45), 0 0 18px rgba(0, 229, 255, 0.25);
+}
+.key-card p {
+  font-size: 0.83rem;
+  color: var(--text-dim);
+}
+
+.cta-box {
+  position: relative;
+  text-align: center;
+  padding: clamp(50px, 8vw, 90px) clamp(24px, 5vw, 60px);
+  border-radius: 24px;
+  background: linear-gradient(160deg, rgba(0, 229, 255, 0.08), rgba(168, 85, 247, 0.08));
+  border: 1px solid var(--border);
+  overflow: hidden;
+  backdrop-filter: blur(16px);
+}
+.cta-box::before {
+  content: '';
+  position: absolute;
+  width: 400px; height: 400px;
+  top: -200px; left: 50%;
+  transform: translateX(-50%);
+  background: radial-gradient(circle, rgba(0, 229, 255, 0.18), transparent 70%);
+  pointer-events: none;
+}
+.cta-box h2 {
+  font-size: clamp(1.8rem, 4vw, 2.7rem);
+  font-weight: 800;
+  letter-spacing: -0.03em;
+  margin-bottom: 14px;
+  position: relative;
+}
+.cta-box p {
+  color: var(--text-dim);
+  max-width: 520px;
+  margin: 0 auto 32px;
+  position: relative;
+}
+.cta-actions {
+  display: flex;
+  gap: 14px;
+  justify-content: center;
+  flex-wrap: wrap;
+  position: relative;
+}
+
+footer {
+  position: relative;
+  z-index: 1;
+  border-top: 1px solid var(--border);
+  padding: 40px clamp(20px, 5vw, 60px);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 18px;
+  max-width: 1200px;
+  margin: 0 auto;
+}
+footer p {
+  font-size: 0.82rem;
+  color: var(--text-faint);
+}
+footer a {
+  color: var(--text-dim);
+  text-decoration: none;
+  font-size: 0.82rem;
+  transition: color 0.25s;
+}
+footer a:hover { color: var(--cyan); }
+.footer-links { display: flex; gap: 24px; }
+
+.reveal {
+  opacity: 0;
+  transform: translateY(36px);
+  transition: opacity 0.8s var(--ease), transform 0.8s var(--ease);
+  will-change: opacity, transform;
+}
+.reveal.visible {
+  opacity: 1;
+  transform: translateY(0);
+}
+.reveal-delay-1 { transition-delay: 0.08s; }
+.reveal-delay-2 { transition-delay: 0.16s; }
+.reveal-delay-3 { transition-delay: 0.24s; }
+.reveal-delay-4 { transition-delay: 0.32s; }
+
+@media (max-width: 900px) {
+  .run-layout { grid-template-columns: 1fr; }
+  .nav-links { display: none; }
+  .nav-toggle { display: block; }
+  .nav-links.open {
+    display: flex;
+    position: absolute;
+    top: 100%; left: 20px; right: 20px;
+    flex-direction: column;
+    gap: 4px;
+    padding: 16px;
+    background: rgba(10, 12, 20, 0.95);
+    backdrop-filter: blur(20px);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    margin-top: 8px;
+  }
+  .nav-links.open a { padding: 10px 12px; border-radius: 8px; }
+  .nav-links.open a:hover { background: var(--surface); }
+}
+
+@media (max-width: 600px) {
+  .hero { padding-top: 100px; }
+  .hero-stats { gap: 28px; }
+  .btn { width: 100%; justify-content: center; }
+  .hero-actions { width: 100%; max-width: 320px; }
+  .terminal-body { font-size: 0.72rem; padding: 18px 14px; }
+  .copy-btn { opacity: 1; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.001ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.001ms !important;
+  }
+  html { scroll-behavior: auto; }
+  .reveal { opacity: 1; transform: none; }
+}
+</style>
+</head>
+<body>
+
+<div class="scroll-progress" id="scrollProgress"></div>
+
+<div class="bg-mesh">
+  <div class="orb orb-1"></div>
+  <div class="orb orb-2"></div>
+  <div class="orb orb-3"></div>
+</div>
+<canvas id="particle-canvas"></canvas>
+
+<nav id="nav">
+  <a href="#hero" class="logo">
+    <svg class="logo-mark" viewBox="0 0 64 64" aria-hidden="true">
+      <rect width="64" height="64" rx="14" fill="#0d1117"/>
+      <path d="M 32 56 A 24 24 0 1 1 56 32" fill="none" stroke="#e8ecf4" stroke-width="3.5" stroke-linecap="round"/>
+      <path d="M 32 48 A 16 16 0 1 1 48 32" fill="none" stroke="#e8ecf4" stroke-width="3" stroke-linecap="round"/>
+      <path d="M 32 40 A 8 8 0 1 1 40 32"  fill="none" stroke="#e8ecf4" stroke-width="2.5" stroke-linecap="round"/>
+      <circle cx="32" cy="32" r="3" fill="#00e5ff"/>
+    </svg>
+    Smart Cleaner
+  </a>
+  <ul class="nav-links" id="navLinks">
+    <li><a href="#features">Features</a></li>
+    <li><a href="#run">Get Started</a></li>
+    <li><a href="#controls">Controls</a></li>
+    <li><a href="downloads.html">Downloads</a></li>
+  </ul>
+  <div style="display:flex; align-items:center; gap:12px;">
+    <a href="https://github.com/MirkoScripts/smart-cleaner" target="_blank" rel="noopener" class="nav-cta">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="M12 .5C5.73.5.5 5.73.5 12a11.5 11.5 0 0 0 7.86 10.92c.58.1.79-.25.79-.56v-2c-3.2.7-3.88-1.37-3.88-1.37-.53-1.34-1.3-1.7-1.3-1.7-1.06-.72.08-.71.08-.71 1.17.08 1.79 1.2 1.79 1.2 1.04 1.78 2.73 1.27 3.4.97.1-.76.41-1.27.74-1.56-2.55-.29-5.24-1.28-5.24-5.7 0-1.26.45-2.29 1.19-3.1-.12-.29-.52-1.46.11-3.05 0 0 .97-.31 3.18 1.18a11 11 0 0 1 5.8 0c2.2-1.49 3.17-1.18 3.17-1.18.63 1.59.23 2.76.11 3.05.74.81 1.19 1.84 1.19 3.1 0 4.43-2.7 5.4-5.26 5.69.42.36.8 1.08.8 2.18v3.23c0 .31.2.67.8.56A11.5 11.5 0 0 0 23.5 12C23.5 5.73 18.27.5 12 .5Z"/></svg>
+      GitHub
+    </a>
+    <button class="nav-toggle" id="navToggle" aria-label="Toggle menu">☰</button>
+  </div>
+</nav>
+
+<header class="hero" id="hero">
+  <svg class="hero-logo" viewBox="0 0 64 64" aria-hidden="true">
+    <rect width="64" height="64" rx="14" fill="#0d1117"/>
+    <path d="M 32 56 A 24 24 0 1 1 56 32" fill="none" stroke="#e8ecf4" stroke-width="3.5" stroke-linecap="round"/>
+    <path d="M 32 48 A 16 16 0 1 1 48 32" fill="none" stroke="#e8ecf4" stroke-width="3" stroke-linecap="round"/>
+    <path d="M 32 40 A 8 8 0 1 1 40 32"  fill="none" stroke="#e8ecf4" stroke-width="2.5" stroke-linecap="round"/>
+    <circle cx="32" cy="32" r="3" fill="#00e5ff"/>
+  </svg>
+
+  <div class="hero-badge">
+    <span class="dot"></span>
+    <span><strong>v2.0</strong> &nbsp;—&nbsp; Now with multi-select &amp; live progress</span>
+  </div>
+
+  <h1>Reclaim every byte.</h1>
+
+  <div class="hero-sub" id="typewriter" aria-live="polite"></div>
+
+  <p class="hero-desc">
+    A fast, local disk analysis and storage management utility for Windows.
+    Scan, measure, and reclaim space — without touching your apps.
+  </p>
+
+  <div class="hero-actions">
+    <a href="downloads.html" class="btn btn-primary">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+      Download Script
+    </a>
+    <a href="#run" class="btn btn-ghost">
+      How to run
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><line x1="5" y1="12" x2="19" y2="12"/><polyline points="12 5 19 12 12 19"/></svg>
+    </a>
+  </div>
+
+  <div class="hero-stats">
+    <div class="hero-stat">
+      <div class="num">2–5×</div>
+      <div class="lbl">Faster scans</div>
+    </div>
+    <div class="hero-stat">
+      <div class="num">Top 10</div>
+      <div class="lbl">Largest folders</div>
+    </div>
+    <div class="hero-stat">
+      <div class="num">0</div>
+      <div class="lbl">Cloud uploads</div>
+    </div>
+  </div>
+
+  <div class="scroll-hint">
+    <div class="mouse"></div>
+    Scroll
+  </div>
+</header>
+
+<section id="features">
+  <div class="section-head reveal">
+    <div class="section-eyebrow">Core capabilities</div>
+    <h2>Built to find the heavy stuff — fast.</h2>
+    <p>Every design decision in v2 is about speed, clarity, and control. No bloat, no telemetry, no surprises.</p>
+  </div>
+
+  <div class="features-grid">
+    <article class="feature-card reveal">
+      <div class="feature-icon">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>
+      </div>
+      <h3>Blazing-fast traversal</h3>
+      <p>Recursive <code>os.scandir</code> lookups with cached stat data. No file-type skipping — every byte gets counted.</p>
+      <span class="feature-tag">Performance</span>
+    </article>
+
+    <article class="feature-card reveal reveal-delay-1">
+      <div class="feature-icon">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/></svg>
+      </div>
+      <h3>Top 10 largest folders</h3>
+      <p>Ranks the heaviest target data stores and presents them with precise space measurements, sorted by size.</p>
+      <span class="feature-tag">Analysis</span>
+    </article>
+
+    <article class="feature-card reveal reveal-delay-2">
+      <div class="feature-icon">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></svg>
+      </div>
+      <h3>Multi-select deletion</h3>
+      <p>Delete several folders in one pass. Type <code>1,2,5</code> or a range like <code>1-3,7</code> — mixed formats supported.</p>
+      <span class="feature-tag">v2.0</span>
+    </article>
+
+    <article class="feature-card reveal">
+      <div class="feature-icon">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="20" x2="12" y2="10"/><line x1="18" y1="20" x2="18" y2="4"/><line x1="6" y1="20" x2="6" y2="16"/></svg>
+      </div>
+      <h3>Live progress bars</h3>
+      <p>Animated scan and delete bars with a spinner, current path, file/folder counters, and a skipped-items report.</p>
+      <span class="feature-tag">Feedback</span>
+    </article>
+
+    <article class="feature-card reveal reveal-delay-1">
+      <div class="feature-icon">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
+      </div>
+      <h3>Confirmation-gated cleanup</h3>
+      <p>Every destructive action requires an explicit <code>yes</code>. The running script protects itself from deletion.</p>
+      <span class="feature-tag">Safety</span>
+    </article>
+
+    <article class="feature-card reveal reveal-delay-2">
+      <div class="feature-icon">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="3" width="20" height="14" rx="2" ry="2"/><line x1="8" y1="21" x2="16" y2="21"/><line x1="12" y1="17" x2="12" y2="21"/></svg>
+      </div>
+      <h3>Zero-latency TUI</h3>
+      <p>Keyboard-first control loop with <code>W</code> / <code>S</code> navigation, <code>Enter</code> to select, <code>Esc</code> to exit.</p>
+      <span class="feature-tag">Interface</span>
+    </article>
+  </div>
+</section>
+
+<section id="run">
+  <div class="section-head reveal">
+    <div class="section-eyebrow">Get started</div>
+    <h2>Up and running in under a minute.</h2>
+    <p>No installer, no dependencies beyond Python. Just download the script and run it from an elevated terminal.</p>
+  </div>
+
+  <div class="run-layout">
+    <div class="run-copy reveal">
+      <h3>Four steps. That's it.</h3>
+      <p>Smart Cleaner is a single-file Python script. Save it anywhere, open an elevated Command Prompt, and point it at your user profile.</p>
+
+      <ol class="step-list">
+        <li class="step">
+          <span class="step-num">01</span>
+          <div class="step-body">
+            <strong>Save the script</strong>
+            <span>Download <code>Smart_Cleaner.py</code> from the <a href="downloads.html" style="color:var(--cyan);">Downloads page</a>.</span>
+          </div>
+        </li>
+        <li class="step">
+          <span class="step-num">02</span>
+          <div class="step-body">
+            <strong>Open CMD as Administrator</strong>
+            <span>Administrative rights are required for AppData and ProgramData access.</span>
+          </div>
+        </li>
+        <li class="step">
+          <span class="step-num">03</span>
+          <div class="step-body">
+            <strong>Navigate to the file</strong>
+            <span>Use <code>cd</code> to point the terminal at your download location.</span>
+          </div>
+        </li>
+        <li class="step">
+          <span class="step-num">04</span>
+          <div class="step-body">
+            <strong>Run it</strong>
+            <span>Execute <code>python Smart_Cleaner.py</code> and use the keyboard to navigate.</span>
+          </div>
+        </li>
+      </ol>
+    </div>
+
+    <div class="terminal reveal reveal-delay-1">
+      <div class="terminal-bar">
+        <div class="lights">
+          <span class="r"></span><span class="y"></span><span class="g"></span>
+        </div>
+        <div class="terminal-title">Administrator: Command Prompt</div>
+      </div>
+      <button class="copy-btn" id="copyBtn">Copy</button>
+      <div class="terminal-body" id="terminalCode">
+        <div class="line"><span class="t-dim">Microsoft Windows [Version 10.0.22631]</span></div>
+        <div class="line"><span class="t-dim">(c) Microsoft Corporation. All rights reserved.</span></div>
+        <div class="line">&nbsp;</div>
+        <div class="line"><span class="t-prompt">C:\Windows\system32&gt;</span> <span class="t-cmd">cd C:\Users\name\Downloads</span></div>
+        <div class="line">&nbsp;</div>
+        <div class="line"><span class="t-prompt">C:\Users\name\Downloads&gt;</span> <span class="t-cmd">python Smart_Cleaner.py</span></div>
+        <div class="line">&nbsp;</div>
+        <div class="line"><span class="t-ok">=== SMART CLEANER v2.0 ===</span></div>
+        <div class="line"><span class="t-dim">Controls: 'W' (UP), 'S' (DOWN), 'ENTER' (Select), 'ESC' (Exit)</span></div>
+        <div class="line">&nbsp;</div>
+        <div class="line">  <span class="t-key">▶</span> <span class="t-path">[1] Delete folder Documents</span> <span class="t-dim">(~2.41 MB)</span></div>
+        <div class="line">    <span class="t-dim">[2] Delete downloaded files (~1.87 GB)</span></div>
+        <div class="line">    <span class="t-dim">[3] Clear photos (~643.22 MB)</span></div>
+        <div class="line">    <span class="t-dim">[4] Scan Whole Disk (find largest folders)</span></div>
+        <div class="line">&nbsp;</div>
+        <div class="line"><span class="t-dim">Press ENTER to select, ESC to exit.</span> <span class="t-ok">█</span></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section id="controls">
+  <div class="section-head reveal">
+    <div class="section-eyebrow">Keyboard-first</div>
+    <h2>No mouse required.</h2>
+    <p>The entire interface is driven by four keys. Feedback is instant, so you can move as fast as you think.</p>
+  </div>
+
+  <div class="controls-grid">
+    <div class="key-card reveal">
+      <div class="key-cap">W</div>
+      <p>Move focus up</p>
+    </div>
+    <div class="key-card reveal reveal-delay-1">
+      <div class="key-cap">S</div>
+      <p>Move focus down</p>
+    </div>
+    <div class="key-card reveal reveal-delay-2">
+      <div class="key-cap">ENTER</div>
+      <p>Select / confirm</p>
+    </div>
+    <div class="key-card reveal reveal-delay-3">
+      <div class="key-cap">ESC</div>
+      <p>Exit cleanly</p>
+    </div>
+  </div>
+</section>
+
+<section id="cta">
+  <div class="cta-box reveal">
+    <h2>Your disk is not going to clean itself.</h2>
+    <p>Grab Smart Cleaner v2 and find out what's actually eating your storage. Free, local, and open source.</p>
+    <div class="cta-actions">
+      <a href="downloads.html" class="btn btn-primary">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+        Go to Downloads
+      </a>
+      <a href="https://github.com/MirkoScripts/smart-cleaner" target="_blank" rel="noopener" class="btn btn-ghost">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><path d="M12 .5C5.73.5.5 5.73.5 12a11.5 11.5 0 0 0 7.86 10.92c.58.1.79-.25.79-.56v-2c-3.2.7-3.88-1.37-3.88-1.37-.53-1.34-1.3-1.7-1.3-1.7-1.06-.72.08-.71.08-.71 1.17.08 1.79 1.2 1.79 1.2 1.04 1.78 2.73 1.27 3.4.97.1-.76.41-1.27.74-1.56-2.55-.29-5.24-1.28-5.24-5.7 0-1.26.45-2.29 1.19-3.1-.12-.29-.52-1.46.11-3.05 0 0 .97-.31 3.18 1.18a11 11 0 0 1 5.8 0c2.2-1.49 3.17-1.18 3.17-1.18.63 1.59.23 2.76.11 3.05.74.81 1.19 1.84 1.19 3.1 0 4.43-2.7 5.4-5.26 5.69.42.36.8 1.08.8 2.18v3.23c0 .31.2.67.8.56A11.5 11.5 0 0 0 23.5 12C23.5 5.73 18.27.5 12 .5Z"/></svg>
+        View on GitHub
+      </a>
+    </div>
+  </div>
+</section>
+
+<footer>
+  <p>Smart Cleaner v2.0 — built for Windows. No cloud, no telemetry.</p>
+  <div class="footer-links">
+    <a href="https://github.com/MirkoScripts/smart-cleaner" target="_blank" rel="noopener">GitHub</a>
+    <a href="#features">Features</a>
+    <a href="downloads.html">Downloads</a>
+  </div>
+</footer>
+
+<script>
+const progressBar = document.getElementById('scrollProgress');
+const nav = document.getElementById('nav');
+
+function onScroll() {
+  const scrollTop = window.scrollY;
+  const docHeight = document.documentElement.scrollHeight - window.innerHeight;
+  const pct = docHeight > 0 ? (scrollTop / docHeight) * 100 : 0;
+  progressBar.style.width = pct + '%';
+  nav.classList.toggle('scrolled', scrollTop > 40);
+}
+window.addEventListener('scroll', onScroll, { passive: true });
+onScroll();
+
+const navToggle = document.getElementById('navToggle');
+const navLinks  = document.getElementById('navLinks');
+navToggle.addEventListener('click', () => navLinks.classList.toggle('open'));
+navLinks.querySelectorAll('a').forEach(a =>
+  a.addEventListener('click', () => navLinks.classList.remove('open'))
+);
+
+const phrases = [
+  'Turbo Disk Analyzer & Cleaner.',
+  'Scan. Measure. Reclaim.',
+  'Find the folders that eat your disk.',
+  'Local. Fast. Zero telemetry.'
+];
+const typeEl = document.getElementById('typewriter');
+let pIndex = 0, cIndex = 0, deleting = false;
+
+function tick() {
+  const phrase = phrases[pIndex];
+  if (!deleting) {
+    cIndex++;
+    typeEl.innerHTML = phrase.slice(0, cIndex) + '<span class="cursor"></span>';
+    if (cIndex === phrase.length) {
+      deleting = true;
+      setTimeout(tick, 1800);
+      return;
+    }
+  } else {
+    cIndex--;
+    typeEl.innerHTML = phrase.slice(0, cIndex) + '<span class="cursor"></span>';
+    if (cIndex === 0) {
+      deleting = false;
+      pIndex = (pIndex + 1) % phrases.length;
+    }
+  }
+  setTimeout(tick, deleting ? 28 : 58);
+}
+tick();
+
+const revealEls = document.querySelectorAll('.reveal');
+const revealObserver = new IntersectionObserver((entries) => {
+  entries.forEach(entry => {
+    if (entry.isIntersecting) {
+      entry.target.classList.add('visible');
+      revealObserver.unobserve(entry.target);
+    }
+  });
+}, { threshold: 0.12, rootMargin: '0px 0px -40px 0px' });
+revealEls.forEach(el => revealObserver.observe(el));
+
+document.getElementById('copyBtn').addEventListener('click', async (e) => {
+  const text = document.getElementById('terminalCode').innerText;
+  try {
+    await navigator.clipboard.writeText(text);
+    e.target.textContent = 'Copied!';
+    setTimeout(() => { e.target.textContent = 'Copy'; }, 1600);
+  } catch {
+    e.target.textContent = 'Failed';
+    setTimeout(() => { e.target.textContent = 'Copy'; }, 1600);
+  }
+});
+
+(() => {
+  const canvas = document.getElementById('particle-canvas');
+  const ctx = canvas.getContext('2d');
+  const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  if (reduceMotion) return;
+
+  let width, height, particles;
+  const DENSITY = 14000;
+  const MAX_PARTICLES = 90;
+  const LINK_DIST = 130;
+  const SPEED = 0.18;
+
+  function resize() {
+    width = canvas.width = window.innerWidth;
+    height = canvas.height = window.innerHeight;
+    const count = Math.min(MAX_PARTICLES, Math.floor((width * height) / DENSITY));
+    particles = Array.from({ length: count }, () => ({
+      x: Math.random() * width,
+      y: Math.random() * height,
+      vx: (Math.random() - 0.5) * SPEED,
+      vy: (Math.random() - 0.5) * SPEED,
+      r: Math.random() * 1.6 + 0.4
+    }));
+  }
+
+  const mouse = { x: -9999, y: -9999 };
+  window.addEventListener('mousemove', e => {
+    mouse.x = e.clientX;
+    mouse.y = e.clientY;
+  }, { passive: true });
+  window.addEventListener('mouseleave', () => { mouse.x = -9999; mouse.y = -9999; });
+
+  function draw() {
+    ctx.clearRect(0, 0, width, height);
+
+    for (let i = 0; i < particles.length; i++) {
+      const p = particles[i];
+      p.x += p.vx;
+      p.y += p.vy;
+
+      if (p.x < -20) p.x = width + 20;
+      if (p.x > width + 20) p.x = -20;
+      if (p.y < -20) p.y = height + 20;
+      if (p.y > height + 20) p.y = -20;
+
+      const dxm = p.x - mouse.x;
+      const dym = p.y - mouse.y;
+      const dm2 = dxm * dxm + dym * dym;
+      if (dm2 < 14000 && dm2 > 0.01) {
+        const f = 0.6 / dm2;
+        p.vx += dxm * f;
+        p.vy += dym * f;
+      }
+
+      p.vx *= 0.995;
+      p.vy *= 0.995;
+      const sp = Math.hypot(p.vx, p.vy);
+      if (sp < 0.05) {
+        p.vx += (Math.random() - 0.5) * 0.08;
+        p.vy += (Math.random() - 0.5) * 0.08;
+      }
+
+      ctx.beginPath();
+      ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
+      ctx.fillStyle = 'rgba(0, 229, 255, 0.65)';
+      ctx.fill();
+    }
+
+    for (let i = 0; i < particles.length; i++) {
+      for (let j = i + 1; j < particles.length; j++) {
+        const a = particles[i], b = particles[j];
+        const dx = a.x - b.x, dy = a.y - b.y;
+        const dist2 = dx * dx + dy * dy;
+        if (dist2 < LINK_DIST * LINK_DIST) {
+          const alpha = (1 - Math.sqrt(dist2) / LINK_DIST) * 0.28;
+          ctx.beginPath();
+          ctx.moveTo(a.x, a.y);
+          ctx.lineTo(b.x, b.y);
+          ctx.strokeStyle = `rgba(120, 180, 255, ${alpha})`;
+          ctx.lineWidth = 0.6;
+          ctx.stroke();
+        }
+      }
+    }
+
+    requestAnimationFrame(draw);
+  }
+
+  window.addEventListener('resize', resize);
+  resize();
+  draw();
+})();
+</script>
+</body>
+</html>
