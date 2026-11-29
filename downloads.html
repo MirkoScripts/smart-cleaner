@@ -4,7 +4,7 @@
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
 <title>Downloads — Smart Cleaner</title>
-<meta name="description" content="Download Smart Cleaner — latest v2.0 release and previous versions." />
+<meta name="description" content="Download Smart Cleaner — latest v2.1 release and previous versions." />
 
 <link rel="icon" type="image/svg+xml" href="favicon.svg">
 <link rel="apple-touch-icon" href="logo.svg">
@@ -39,11 +39,13 @@
 html { scroll-behavior: smooth; }
 body {
   font-family: var(--font);
+  background-color: #05060a;
   background: var(--bg);
   color: var(--text);
   line-height: 1.6;
   overflow-x: hidden;
   -webkit-font-smoothing: antialiased;
+  min-height: 100vh;
 }
 
 ::selection { background: rgba(0, 229, 255, 0.25); color: #fff; }
@@ -230,10 +232,11 @@ nav.scrolled {
   font-weight: 800;
   letter-spacing: -0.04em;
   line-height: 1.05;
+  color: #e8ecf4;
   background: linear-gradient(135deg, #fff 25%, #c4b5fd 60%, var(--cyan) 100%);
   -webkit-background-clip: text;
   background-clip: text;
-  color: transparent;
+  -webkit-text-fill-color: transparent;
   opacity: 0;
   animation: fadeUp 0.8s var(--ease) 0.15s forwards;
   text-wrap: balance;
@@ -330,6 +333,11 @@ nav.scrolled {
   color: var(--green);
   background: rgba(34, 197, 94, 0.1);
   border: 1px solid rgba(34, 197, 94, 0.3);
+}
+.release-badge.patch {
+  color: var(--cyan);
+  background: rgba(0, 229, 255, 0.1);
+  border: 1px solid rgba(0, 229, 255, 0.3);
 }
 .release-badge.legacy {
   color: var(--text-faint);
@@ -578,11 +586,63 @@ footer a:hover { color: var(--cyan); }
 
 <main class="releases">
 
+  <!-- ========== LATEST: v2.1 ========== -->
   <article class="release-card latest reveal">
     <div class="release-head">
-      <span class="release-version">v2.0</span>
+      <span class="release-version">v2.1</span>
       <span class="release-badge latest">Latest Release</span>
+      <span class="release-badge patch">Patch</span>
       <span class="release-badge stable">Stable</span>
+    </div>
+
+    <div class="release-meta">
+      <span>
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="18" rx="2" ry="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>
+        2026-11-29
+      </span>
+      <span>
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+        Python 3.8+
+      </span>
+      <span>
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
+        Windows only
+      </span>
+    </div>
+
+    <p class="release-desc">
+      A focused patch on top of v2.0. Fixed the menu flickering and ghost-text artifacts, and swapped the W / S controls for real arrow-key navigation. Same fast scan engine — just a smoother interface.
+    </p>
+
+    <ul class="release-notes">
+      <li>Arrow key navigation (<code>↑</code> / <code>↓</code>) replaces W / S</li>
+      <li>Fixed menu flickering on every redraw</li>
+      <li>Fixed ghost-text artifacts on the scan results screen</li>
+      <li>Fixed leftover characters when switching between screens</li>
+      <li>Controls hint updated in the menu header</li>
+      <li>No changes to scan speed or deletion logic</li>
+    </ul>
+
+    <div class="release-actions">
+      <a href="https://raw.githubusercontent.com/MirkoScripts/smart-cleaner/main/versions/Smart_cleaner_2.1.py"
+         data-download
+         data-filename="Smart_cleaner_2.1.py"
+         class="btn btn-primary">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+        Download v2.1
+      </a>
+      <a href="https://github.com/MirkoScripts/smart-cleaner/blob/main/versions/Smart_cleaner_2.1.py"
+         target="_blank" rel="noopener" class="btn btn-ghost">
+        View Source
+      </a>
+    </div>
+  </article>
+
+  <!-- ========== v2.0 ========== -->
+  <article class="release-card reveal">
+    <div class="release-head">
+      <span class="release-version">v2.0</span>
+      <span class="release-badge legacy">Previous</span>
     </div>
 
     <div class="release-meta">
@@ -601,7 +661,7 @@ footer a:hover { color: var(--cyan); }
     </div>
 
     <p class="release-desc">
-      The fastest version yet. Rebuilt the scanner for 2–5× faster disk traversal, added live progress bars during scanning and deletion, and introduced multi-select deletion with range syntax.
+      The big v2 release. Rebuilt the scanner for 2–5× faster disk traversal, added live progress bars during scanning and deletion, and introduced multi-select deletion with range syntax.
     </p>
 
     <ul class="release-notes">
@@ -618,8 +678,8 @@ footer a:hover { color: var(--cyan); }
     <div class="release-actions">
       <a href="https://raw.githubusercontent.com/MirkoScripts/smart-cleaner/main/versions/Smart_cleaner_2.0.py"
          data-download
-         data-filename="Smart_Cleaner_2.0.py"
-         class="btn btn-primary">
+         data-filename="Smart_cleaner_2.0.py"
+         class="btn btn-ghost">
         <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
         Download v2.0
       </a>
@@ -630,10 +690,11 @@ footer a:hover { color: var(--cyan); }
     </div>
   </article>
 
+  <!-- ========== v1.0 ========== -->
   <article class="release-card reveal">
     <div class="release-head">
       <span class="release-version">v1.0</span>
-      <span class="release-badge legacy">Previous</span>
+      <span class="release-badge legacy">Initial Release</span>
     </div>
 
     <div class="release-meta">
@@ -667,7 +728,7 @@ footer a:hover { color: var(--cyan); }
     <div class="release-actions">
       <a href="https://raw.githubusercontent.com/MirkoScripts/smart-cleaner/main/versions/Smart_cleaner_1.0.py"
          data-download
-         data-filename="Smart_Cleaner_1.0.py"
+         data-filename="Smart_cleaner_1.0.py"
          class="btn btn-ghost">
         <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
         Download v1.0
@@ -682,7 +743,7 @@ footer a:hover { color: var(--cyan); }
 </main>
 
 <footer>
-  <p>Smart Cleaner v2.0 — built for Windows. No cloud, no telemetry.</p>
+  <p>Smart Cleaner v2.1 — built for Windows. No cloud, no telemetry.</p>
   <div class="footer-links">
     <a href="https://github.com/MirkoScripts/smart-cleaner" target="_blank" rel="noopener">GitHub</a>
     <a href="index.html#features">Features</a>
@@ -720,12 +781,12 @@ const revealObs = new IntersectionObserver((entries) => {
 }, { threshold: 0.1, rootMargin: '0px 0px -40px 0px' });
 document.querySelectorAll('.reveal').forEach(el => revealObs.observe(el));
 
-/* ── Force-download handler ── */
+/* Force-download handler */
 document.querySelectorAll('a[data-download]').forEach(link => {
   link.addEventListener('click', async (e) => {
     e.preventDefault();
     const url = link.href;
-    const filename = link.dataset.filename || 'Smart_Cleaner.py';
+    const filename = link.dataset.filename || 'Smart_cleaner.py';
     const originalHTML = link.innerHTML;
     try {
       link.style.opacity = '0.7';
@@ -743,7 +804,11 @@ document.querySelectorAll('a[data-download]').forEach(link => {
       document.body.removeChild(a);
       URL.revokeObjectURL(blobUrl);
       link.innerHTML = '✓ Downloaded';
-      setTimeout(() => { link.innerHTML = originalHTML; link.style.opacity = ''; link.style.pointerEvents = ''; }, 1800);
+      setTimeout(() => {
+        link.innerHTML = originalHTML;
+        link.style.opacity = '';
+        link.style.pointerEvents = '';
+      }, 1800);
     } catch (err) {
       link.style.opacity = '';
       link.style.pointerEvents = '';
