@@ -524,8 +524,7 @@ window.addEventListener('scroll', () => {
 }, { passive: true });
 
 /* ---- countdown to 2026-11-29 17:00 Serbia time (CET / UTC+1) ---- */
-const target = new Date('2026-11-29T17:00:00+01:00').getTime();
-
+const target = new Date('2026-11-29T21:00:00+01:00').getTime(); // 21:00 Serbia (CET, UTC+1)
 function updateCountdown() {
   const now = Date.now();
   const diff = target - now;
